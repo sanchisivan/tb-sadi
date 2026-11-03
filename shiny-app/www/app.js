@@ -2,13 +2,34 @@
   'use strict';
   const root=document.getElementById('tb-app');
   const seed=window.TB_SEED||{services:[],cities:{}};
+  const directory=window.TB_DIRECTORY,clinical=window.TB_CLINICAL;
+  const localities=window.TB_LOCALITIES||Object.entries(seed.cities).map(([id,city])=>({id,name:city.name,province:city.province,lat:city.coords[1],lon:city.coords[0]}));
+  const iconPaths={
+    laboratory:'<path d="M10 3h6v8l4 7a2 2 0 0 1-1.7 3H5.7A2 2 0 0 1 4 18l4-7V3h2M8 3h10M7 15h10M10 8h6"/>',
+    professional:'<path d="M5 3v5a4 4 0 0 0 8 0V3M3 3h3M12 3h3M9 12v3a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="10" r="3"/>',
+    center:'<path d="M4 21V6h16v15M2 21h20M10 21v-5h4v5M9 3h6v6H9zM12 4v4M10 6h4M7 12h2M15 12h2"/>',
+    reference:'<circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="m10 8-3 7m7-7 3 7M8 18h8"/>',
+    network:'<circle cx="12" cy="12" r="4"/><circle cx="4" cy="4" r="2"/><circle cx="20" cy="4" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="20" r="2"/><path d="m6 6 3 3m6 0 3-3M6 18l3-3m6 0 3 3"/>',
+    map:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16M15 5v16"/>',
+    activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',
+    book:'<path d="M12 5C9 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-1-10 1Zm0 0v15"/>',
+    locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
+    search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+    sliders:'<path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="19" r="2"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
+    expand:'<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>',
+    mouse:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4"/>',
+    pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2"/>'
+  };
+  const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.pin}</svg>`;
+  for(const placeholder of root.querySelectorAll('[data-icon]'))placeholder.innerHTML=icon(placeholder.dataset.icon);
   const sectorNames={public:'Público',private:'Privado',social:'Seguridad social',unknown:'Sin confirmar'};
   const typeNames={laboratory:'Laboratorio',professional:'Profesional',center:'Centro de atención',reference:'Referente regional'};
   const complexityNames={basic:'Básica',intermediate:'Intermedia',reference:'Referencia',unknown:'Sin confirmar'};
   const practiceNames={molecular:'Prueba molecular',culture:'Cultivo',microscopy:'Baciloscopía',consultation:'Consulta especializada',reference:'Coordinación regional'};
   const receptionNames={patients:'Atiende pacientes',samples:'Solo recibe muestras',both:'Pacientes y muestras',unknown:'Recepción por confirmar'};
   const colors={public:'#146b61',private:'#466baf',social:'#a36e17',unknown:'#63747a'};
-  const state={verified:[],origin:null,shown:6,connected:false,request:null,selected:null,locationLabel:'',layerWarning:false};
+  const state={verified:[],origin:null,shown:6,connected:false,request:null,selected:null,locationLabel:'',layerWarning:false,place:null,suggestions:[],suggestionIndex:-1};
   const ids=['search','filter-type','filter-sector','filter-complexity','filter-study','filter-reception','filter-origin','include-demo','location-status','service-results','result-count','result-order','map-status','show-more','service-dialog','service-detail','contribution-form','contribution-status','send-contribution','connection-status'];
   const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const norm=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -18,7 +39,7 @@
   for(const[key,city]of cities){const option=new Option(city.name,key);el['filter-origin'].add(option);}
   const provinces=['Buenos Aires','Catamarca','Chaco','Chubut','Ciudad Autónoma de Buenos Aires','Córdoba','Corrientes','Entre Ríos','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','Neuquén','Río Negro','Salta','San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego, Antártida e Islas del Atlántico Sur','Tucumán'];
   const provinceSelect=document.getElementById('contribution-province');provinceSelect.add(new Option('Elegir provincia',''));for(const province of provinces)provinceSelect.add(new Option(province,province));
-  const map=L.map('service-map',{scrollWheelZoom:false,zoomControl:true}).setView([-38.7,-64.5],4);
+  const map=L.map('service-map',{scrollWheelZoom:true,wheelPxPerZoomLevel:90,wheelDebounceTime:80,zoomControl:true}).setView([-38.7,-64.5],4);
   const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'}).addTo(map);
   const markerLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:40,spiderfyOnMaxZoom:true,iconCreateFunction:cluster=>L.divIcon({html:`<span>${cluster.getChildCount()}</span>`,className:'service-cluster',iconSize:[40,40]})}):L.layerGroup()).addTo(map);
   let originLayer=null;
@@ -26,26 +47,68 @@
   function allServices(){return [...state.verified,...(el['include-demo'].checked?seed.services:[])];}
   function km(service){if(!state.origin)return null;return map.distance(state.origin,[Number(service.lat),Number(service.lon)])/1000;}
   function distanceLabel(service){const distance=km(service);return distance===null?'':distance<1?'Misma zona':`≈ ${Math.round(distance).toLocaleString('es-AR')} km`}
-  function matches(service){const query=norm(el.search.value);return(!query||norm(`${service.name} ${service.city} ${service.province}`).includes(query))&&(!el['filter-type'].value||service.type===el['filter-type'].value)&&(!el['filter-sector'].value||service.sector===el['filter-sector'].value)&&(!el['filter-complexity'].value||service.complexity===el['filter-complexity'].value)&&(!el['filter-study'].value||(service.practices||[]).includes(el['filter-study'].value))&&(!el['filter-reception'].value||service.reception===el['filter-reception'].value||service.reception==='both');}
+  function matches(service){return directory.matches(service,el.search.value,state.place)&&(!el['filter-type'].value||service.type===el['filter-type'].value)&&(!el['filter-sector'].value||service.sector===el['filter-sector'].value)&&(!el['filter-complexity'].value||service.complexity===el['filter-complexity'].value)&&(!el['filter-study'].value||(service.practices||[]).includes(el['filter-study'].value))&&(!el['filter-reception'].value||service.reception===el['filter-reception'].value||service.reception==='both');}
   function results(){return allServices().filter(matches).sort((a,b)=>state.origin?km(a)-km(b):a.province.localeCompare(b.province,'es')||a.city.localeCompare(b.city,'es'));}
-  function card(service){const practices=(service.practices||[]).map(value=>practiceNames[value]||value).join(' · ');return `<article class="service-card" data-service-id="${esc(service.id)}"><div class="card-kicker"><span class="badge ${esc(service.sector)}-badge">${esc(sectorNames[service.sector]||sectorNames.unknown)}</span><span class="badge ${service.demo?'demo-badge':''}">${service.demo?'Ejemplo ficticio':'Revisado'}</span></div><h3>${esc(service.name)}</h3><p class="card-location">${esc(service.city)} · ${esc(service.province)}</p><div class="card-meta"><span class="badge unknown-badge">${esc(typeNames[service.type]||'Servicio')}</span><span class="badge unknown-badge">Complejidad ${esc((complexityNames[service.complexity]||'sin confirmar').toLowerCase())}</span></div><p class="card-capabilities">${esc(practices||'Prestaciones por confirmar')}</p><p class="field-note">${esc(receptionNames[service.reception]||receptionNames.unknown)}</p><div class="card-footer"><span class="distance">${esc(distanceLabel(service))}</span><button type="button" class="link-button" data-open="${esc(service.id)}">Ver ficha y derivación →</button></div></article>`;}
+  document.getElementById('type-legend').innerHTML=[['laboratory','Laboratorio'],['professional','Profesional'],['reference','Referente']].map(([type,label])=>`<span>${icon(type)}${label}</span>`).join('');
+  const suggestionBox=document.getElementById('search-suggestions');
+  let searchTimer;
+  function closeSuggestions(){suggestionBox.hidden=true;el.search.setAttribute('aria-expanded','false');el.search.removeAttribute('aria-activedescendant');state.suggestionIndex=-1;}
+  function showSuggestions(){
+    state.suggestions=directory.suggestions(el.search.value,localities,allServices());state.suggestionIndex=-1;
+    const searching=norm(el.search.value).length>=2;
+    suggestionBox.innerHTML=state.suggestions.length?state.suggestions.map((item,index)=>`<button type="button" role="option" aria-selected="false" tabindex="-1" id="search-option-${index}" data-suggestion="${index}"><span class="suggestion-icon">${icon(item.kind==='province'?'map':item.kind==='service'?item.type:'pin')}</span><span><strong>${esc(item.name)}</strong><small>${esc(item.kind==='province'?'Provincia · '+item.count+' servicios en el directorio':item.kind==='service'?item.city+' · '+item.province:'Localidad · '+item.province)}</small></span>${item.kind==='city'&&item.count?`<span class="suggestion-count">${item.count}</span>`:''}</button>`).join(''):searching?'<p class="suggestions-empty">No hay localidades ni servicios que coincidan.</p>':'';
+    suggestionBox.hidden=!searching;el.search.setAttribute('aria-expanded',String(searching));
+  }
+  function chooseSuggestion(index){
+    const item=state.suggestions[index];if(!item)return;
+    clearTimeout(searchTimer);state.place=item;state.shown=6;el.search.value=item.name;closeSuggestions();
+    if(item.kind==='city'){
+      state.origin=[item.lat,item.lon];state.locationLabel=item.name;
+      if(![...el['filter-origin'].options].some(option=>option.value===item.id))el['filter-origin'].add(new Option(item.name+' · '+item.province,item.id));
+      el['filter-origin'].value=item.id;el['location-status'].textContent=`Cercanía a ${item.name}. Distancias en línea recta.`;
+      if(originLayer){map.removeLayer(originLayer);originLayer=null;}
+    }
+    render({fit:true});if(item.kind==='city')map.setView([item.lat,item.lon],11);
+  }
+  el.search.addEventListener('input',()=>{state.place=null;state.shown=6;showSuggestions();render();clearTimeout(searchTimer);searchTimer=setTimeout(()=>render({fit:true}),180);});
+  el.search.addEventListener('focus',()=>{if(!state.place)showSuggestions();});
+  el.search.addEventListener('blur',()=>setTimeout(closeSuggestions,150));
+  suggestionBox.addEventListener('mousedown',event=>event.preventDefault());
+  el.search.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){closeSuggestions();return;}
+    if(event.key==='Enter'){event.preventDefault();if(!suggestionBox.hidden&&state.suggestions.length)chooseSuggestion(Math.max(0,state.suggestionIndex));else{closeSuggestions();render({fit:true});}return;}
+    if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();if(suggestionBox.hidden)showSuggestions();
+    if(!state.suggestions.length)return;
+    state.suggestionIndex=(state.suggestionIndex+(event.key==='ArrowDown'?1:-1)+state.suggestions.length)%state.suggestions.length;
+    for(const option of suggestionBox.querySelectorAll('[role=option]'))option.setAttribute('aria-selected',String(option.id===`search-option-${state.suggestionIndex}`));
+    el.search.setAttribute('aria-activedescendant',`search-option-${state.suggestionIndex}`);
+    document.getElementById(`search-option-${state.suggestionIndex}`).scrollIntoView({block:'nearest'});
+  });
+  document.getElementById('clear-search').addEventListener('click',()=>{state.place=null;el.search.value='';state.shown=6;closeSuggestions();clearTimeout(searchTimer);render({fit:true});el.search.focus();});
+  function card(service){const practices=(service.practices||[]).map(value=>practiceNames[value]||value).join(' · ');return `<article class="service-card" data-service-id="${esc(service.id)}"><div class="card-kicker"><span class="badge ${esc(service.sector)}-badge">${esc(sectorNames[service.sector]||sectorNames.unknown)}</span><span class="badge ${service.demo?'demo-badge':''}">${service.demo?'Ejemplo ficticio':'Revisado'}</span></div><div class="card-title"><span class="card-service-icon">${icon(service.type)}</span><h3>${esc(service.name)}</h3></div><p class="card-location">${esc(service.city)} · ${esc(service.province)}</p><div class="card-meta"><span class="badge unknown-badge">${esc(typeNames[service.type]||'Servicio')}</span><span class="badge unknown-badge">Complejidad ${esc((complexityNames[service.complexity]||'sin confirmar').toLowerCase())}</span></div><p class="card-capabilities">${esc(practices||'Prestaciones por confirmar')}</p><p class="field-note">${esc(receptionNames[service.reception]||receptionNames.unknown)}</p><div class="card-footer"><span class="distance">${esc(distanceLabel(service))}</span><button type="button" class="link-button" data-open="${esc(service.id)}">Ver ficha y derivación →</button></div></article>`;}
   function render({fit=false}={}){
     const services=results();
+    const total=allServices();
+    document.getElementById('directory-summary').innerHTML=[['','map','Todos'],['laboratory','laboratory','Laboratorios'],['professional','professional','Profesionales'],['reference','reference','Referentes'],...(total.some(s=>s.type==='center')?[['center','center','Centros']]:[])].map(([type,symbol,label])=>`<button class="type-shortcut ${el['filter-type'].value===type?'active':''}" data-type-filter="${type}" aria-pressed="${el['filter-type'].value===type}"><span class="shortcut-icon">${icon(symbol)}</span><span>${label}<strong>${type?total.filter(s=>s.type===type).length:total.length}</strong></span></button>`).join('');
+    document.getElementById('search-count').textContent=`${services.length} ${services.length===1?'servicio':'servicios'}`;
+    document.getElementById('search-context').textContent=state.place?state.place.kind==='city'?`${state.place.name} · ${state.place.province}`:state.place.name:el.search.value?`Resultados para “${el.search.value}”`:'En todo el país';
+    document.getElementById('clear-search').hidden=!el.search.value;
+    const mapEmpty=document.getElementById('map-empty');mapEmpty.hidden=services.length>0;
+    if(!services.length)mapEmpty.innerHTML=`${icon('search')}<strong>Sin servicios en esta búsqueda</strong><p>Ampliá los filtros o consultá otra ubicación.</p>${state.place?.kind==='city'?'<button type="button" class="button secondary" data-nearby>Ver servicios cercanos</button>':'<button type="button" class="button secondary" data-reset-filters>Limpiar filtros</button>'}`;
     el['result-count'].textContent=`${services.length} ${services.length===1?'servicio':'servicios'} en esta búsqueda`;
     el['result-order'].textContent=state.origin?'Ordenados por distancia en línea recta':'Ordenados por provincia y localidad';
-    el['service-results'].innerHTML=services.length?services.slice(0,state.shown).map(card).join(''):`<div class="empty-state"><h2>${el['include-demo'].checked?'No hay coincidencias':'No hay servicios verificados publicados'}</h2><p>${el['include-demo'].checked?'Probá ampliar los filtros. La ausencia de registros no indica que no existan servicios.':'Podés consultar los ejemplos de demostración o proponer un servicio para revisión.'}</p><button class="button secondary" data-nav="colaborar">Ayudar a completar el mapa</button></div>`;
+    el['service-results'].innerHTML=services.length?services.slice(0,state.shown).map(card).join(''):`<div class="empty-state"><h2>${el['include-demo'].checked?'No hay coincidencias':'No hay servicios verificados publicados'}</h2><p>${el['include-demo'].checked?'Probá ampliar los filtros. La ausencia de registros no indica que no existan servicios.':'Podés consultar los ejemplos de demostración o proponer un servicio para revisión.'}</p>${state.place?.kind==='city'?'<button class="button secondary" data-nearby>Ver servicios cercanos</button>':'<button class="button secondary" data-nav="colaborar">Ayudar a completar el mapa</button>'}</div>`;
     el['show-more'].hidden=state.shown>=services.length;el['show-more'].textContent=`Ver más servicios (${Math.max(0,services.length-state.shown)})`;
     markerLayer.clearLayers();const bounds=[];const coordinates=new Map();
     for(const service of services){
       const lat=Number(service.lat),lon=Number(service.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
       const key=lat.toFixed(6)+','+lon.toFixed(6);const offset=coordinates.get(key)||0;coordinates.set(key,offset+1);
       const point=[lat,lon];
-      const symbol={laboratory:'L',professional:'M',center:'C',reference:'R'}[service.type]||'S';
-      const icon=L.divIcon({className:'',html:`<span class="service-pin ${esc(service.type)}" style="width:30px;height:30px;background:${colors[service.sector]||colors.unknown}">${symbol}</span>`,iconSize:[32,32],iconAnchor:[16,16]});
-      const marker=L.marker(point,{icon,title:`${service.name} · ${sectorNames[service.sector]||'Sin confirmar'}`,keyboard:true}).addTo(markerLayer);
+      const markerIcon=L.divIcon({className:'service-marker',html:`<span class="service-pin ${esc(service.type)}" style="--pin-color:${colors[service.sector]||colors.unknown}">${icon(service.type)}</span>`,iconSize:[40,44],iconAnchor:[20,40],popupAnchor:[0,-36]});
+      const marker=L.marker(point,{icon:markerIcon,title:`${service.name} · ${typeNames[service.type]||'Servicio'} · ${sectorNames[service.sector]||'Sin confirmar'}`,alt:`${typeNames[service.type]||'Servicio'}: ${service.name}`,keyboard:true}).addTo(markerLayer);
       marker.bindPopup(`<strong>${esc(service.name)}</strong><p>${esc(sectorNames[service.sector]||'Sin confirmar')} · ${esc(complexityNames[service.complexity]||'Sin confirmar')}</p><p>${esc(service.city)}${service.demo?' · Ejemplo ficticio':''}</p><button type="button" data-open="${esc(service.id)}">Ver ficha</button>`);bounds.push(point);
     }
-    if(!state.layerWarning)el['map-status'].textContent=`${bounds.length} servicios · Tocá los grupos para acercar · L laboratorio · M profesional · R referente`;
+    if(!state.layerWarning)el['map-status'].textContent=bounds.length?`${bounds.length} puntos en el mapa · Seleccioná un ícono para ver el servicio`:'Sin coincidencias con estos filtros';
     if(fit&&bounds.length)map.fitBounds(bounds,{padding:[35,35],maxZoom:11});
   }
   function nav(view){if(!['mapa','orientacion','guia','colaborar'].includes(view))view='mapa';for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;for(const button of root.querySelectorAll('.main-nav button')){if(button.dataset.nav===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);if(view==='mapa')setTimeout(()=>map.invalidateSize(),0);window.scrollTo({top:0,behavior:'instant'});}
@@ -56,16 +119,20 @@
     el['service-dialog'].showModal();
   }
   root.addEventListener('click',event=>{
-    const action=event.target.closest('[data-nav],[data-open],[data-correct],[data-dialog-guide]');if(!action)return;
-    if(action.dataset.nav){nav(action.dataset.nav);}
+    const action=event.target.closest('[data-nav],[data-open],[data-correct],[data-dialog-guide],[data-suggestion],[data-type-filter],[data-nearby],[data-reset-filters]');if(!action)return;
+    if(action.hasAttribute('data-suggestion'))chooseSuggestion(Number(action.dataset.suggestion));
+    else if(action.hasAttribute('data-type-filter')){el['filter-type'].value=action.dataset.typeFilter;state.shown=6;render({fit:true});}
+    else if(action.hasAttribute('data-nearby')){state.place=null;el.search.value='';state.shown=6;render();if(state.origin)map.setView(state.origin,9);}
+    else if(action.hasAttribute('data-reset-filters'))document.getElementById('clear-filters').click();
+    else if(action.dataset.nav){nav(action.dataset.nav);}
     else if(action.dataset.open)detail(action.dataset.open);
     else if(action.hasAttribute('data-dialog-guide')){el['service-dialog'].close();nav('guia');}
     else if(action.dataset.correct){const service=allServices().find(item=>item.id===action.dataset.correct);el['service-dialog'].close();nav('colaborar');if(service){el['contribution-form'].reset();document.getElementById('contribution-action').value='correct';document.getElementById('contribution-service-id').value=service.id;document.getElementById('contribution-type').value=service.type;document.getElementById('contribution-name').value=service.name;document.getElementById('contribution-province').value=service.province;document.getElementById('contribution-city').value=service.city;document.getElementById('contribution-address').value=service.demo?'':service.address||'';}document.getElementById('contribution-heading').scrollIntoView();}
   });
   document.getElementById('close-dialog').addEventListener('click',()=>el['service-dialog'].close());
-  for(const id of ['search','filter-type','filter-sector','filter-complexity','filter-study','filter-reception','include-demo'])el[id].addEventListener(id==='search'?'input':'change',()=>{state.shown=6;render({fit:id!=='search'});});
-  el['filter-origin'].addEventListener('change',()=>{const city=seed.cities[el['filter-origin'].value];state.origin=city?[city.coords[1],city.coords[0]]:null;state.locationLabel=city?city.name:'';el['location-status'].textContent=city?`Cercanía a ${city.name}. Distancias en línea recta; no son tiempos de viaje.`:'Elegí una localidad o usá tu ubicación.';render();if(city)map.setView(state.origin,9);if(originLayer){map.removeLayer(originLayer);originLayer=null;}});
-  document.getElementById('clear-filters').addEventListener('click',()=>{for(const id of ['search','filter-type','filter-sector','filter-complexity','filter-study','filter-reception'])el[id].value='';state.shown=6;render({fit:true});});
+  for(const id of ['filter-type','filter-sector','filter-complexity','filter-study','filter-reception','include-demo'])el[id].addEventListener('change',()=>{state.shown=6;render({fit:true});});
+  el['filter-origin'].addEventListener('change',()=>{const city=seed.cities[el['filter-origin'].value]||localities.find(item=>item.id===el['filter-origin'].value);state.origin=city?(city.coords?[city.coords[1],city.coords[0]]:[city.lat,city.lon]):null;state.locationLabel=city?city.name:'';el['location-status'].textContent=city?`Cercanía a ${city.name}. Distancias en línea recta; no son tiempos de viaje.`:'Elegí una localidad o usá tu ubicación.';render();if(city)map.setView(state.origin,9);if(originLayer){map.removeLayer(originLayer);originLayer=null;}});
+  document.getElementById('clear-filters').addEventListener('click',()=>{for(const id of ['search','filter-type','filter-sector','filter-complexity','filter-study','filter-reception'])el[id].value='';state.place=null;state.shown=6;clearTimeout(searchTimer);closeSuggestions();render({fit:true});});
   document.getElementById('fit-map').addEventListener('click',()=>render({fit:true}));
   el['show-more'].addEventListener('click',()=>{state.shown+=6;render();});
   document.getElementById('locate-button').addEventListener('click',()=>{
@@ -77,10 +144,6 @@
   const guideTopics=[{title:'Diagnóstico y red de laboratorios',keywords:'diagnostico molecular cultivo baciloscopia red',page:34,text:'Acceso al capítulo de diagnóstico y a la organización de la red. Consultá el algoritmo apropiado y confirmá las prestaciones del centro receptor.'},{title:'Muestras, documentación y transporte',keywords:'muestra formulario documentacion transporte embalaje',page:43,text:'Consultá las condiciones de toma, la solicitud de estudios y el embalaje para coordinar un envío con el laboratorio receptor.'},{title:'Criterios para hospitalización y urgencia',keywords:'urgencia internacion hospitalizacion riesgo',page:67,text:'Revisión de complicaciones, formas graves y otras condiciones que requieren evaluación del manejo hospitalario.'},{title:'Tuberculosis en niños y adolescentes',keywords:'pediatria ninos adolescentes',page:101,text:'Capítulo específico para la evaluación y atención pediátrica y adolescente. La orientación del apartado de adultos no debe extrapolarse automáticamente.'}];
   function guides(){const query=norm(document.getElementById('guide-search').value);const items=guideTopics.filter(topic=>norm(topic.title+' '+topic.keywords).includes(query));document.getElementById('guide-topics').innerHTML=items.map(topic=>`<details class="guide-topic"><summary>${esc(topic.title)}</summary><p>${esc(topic.text)}</p><a href="${guideUrl}#page=${topic.page}" target="_blank" rel="noopener noreferrer">Consultar capítulo en la guía oficial 2026 →</a></details>`).join('')||'<p>No hay temas que coincidan. Probá otro término.</p>';}
   document.getElementById('guide-search').addEventListener('input',guides);
-  function reviewRisk(event){event.preventDefault();const selected=[...document.querySelectorAll('#risk-form input:checked')].map(input=>input.value);const clinical=selected.some(value=>value!=='support');const container=document.getElementById('risk-result');container.className='notice'+(clinical?' urgent':'');container.innerHTML=clinical?'<h2>Priorizar la evaluación hospitalaria</h2><p>Se marcaron condiciones incluidas entre los criterios de hospitalización. La prioridad y el traslado deben resolverse por evaluación clínica y los circuitos locales; no esperar una búsqueda de laboratorio si la situación es urgente.</p>':selected.length?'<h2>Revisar el soporte para un manejo seguro</h2><p>Se marcó una dificultad para asegurar atención ambulatoria. Coordiná con el equipo tratante y el referente para evaluar el nivel de atención necesario.</p>':'<h2>No se marcaron criterios en esta revisión</h2><p>Esto no descarta tuberculosis ni confirma que el manejo ambulatorio sea adecuado. Completá la evaluación clínica y consultá las pautas.</p>';}
-  document.getElementById('risk-form').addEventListener('submit',reviewRisk);
-  document.querySelector('#risk-form button[type="submit"]').addEventListener('click',reviewRisk);
-  document.getElementById('risk-form').addEventListener('reset',()=>{document.getElementById('risk-result').textContent='';document.getElementById('risk-result').className='';});
   function connection(ready){state.connected=ready;el['connection-status'].textContent=ready?'':'El envío no está disponible. Reintentá más tarde.';el['send-contribution'].disabled=!ready;}
   if(window.Shiny){Shiny.addCustomMessageHandler('tb-services',message=>{state.verified=Array.isArray(message.services)?message.services:[];connection(Boolean(message.storage));render();});Shiny.addCustomMessageHandler('tb-contribution-result',message=>{if(!state.request||message.request_id!==state.request)return;const status=el['contribution-status'];if(message.ok){status.className='notice';status.textContent=`Aporte recibido: ${message.id}. Estado: pendiente de revisión.`;el['contribution-form'].reset();state.request=null;}else{status.className='notice warning';status.textContent=message.message||'No se pudo guardar el aporte.';}el['send-contribution'].disabled=!state.connected;el['send-contribution'].textContent='Enviar aporte para revisión';});}
   if(window.jQuery){jQuery(document).on('shiny:disconnected',()=>connection(false));}

@@ -1,0 +1,37 @@
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const directory=require('../shiny-app/www/directory.js');
+const clinical=require('../shiny-app/www/clinical.js');
+const context={window:{}};vm.createContext(context);
+vm.runInContext(fs.readFileSync('shiny-app/www/data.js','utf8'),context);
+vm.runInContext(fs.readFileSync('shiny-app/www/localities.js','utf8'),context);
+const {services}=context.window.TB_SEED,localities=context.window.TB_LOCALITIES;
+assert.equal(localities.length,4022);
+const options=directory.suggestions('santa fe',localities,services);
+assert.equal(options[0].kind,'province');assert.equal(options[0].province,'Santa Fe');
+assert.ok(options.some(s=>s.kind==='city'&&s.name==='Santa Fe'));
+assert.ok(options.some(s=>s.name==='Rosario'));
+assert.ok(!options.some(s=>s.name==='Santa Eufemia'));
+assert.equal(services.filter(s=>directory.matches(s,'santa fe',null)).length,5);
+assert.equal(services.filter(s=>directory.matches(s,'Santa Fe',options[0])).length,5);
+const city=options.find(s=>s.kind==='city'&&s.name==='Santa Fe');
+assert.equal(services.filter(s=>directory.matches(s,'Santa Fe',city)).length,2);
+assert.ok(directory.suggestions('cordoba',localities,services).some(s=>s.name==='Córdoba'));
+assert.ok(directory.suggestions('san martin',localities,services).filter(s=>s.kind==='city').length>1);
+assert.ok(directory.suggestions('Ushuaia',localities,services).some(s=>s.name==='Ushuaia'));
+assert.equal(directory.suggestions('zzzxw987',localities,services).length,0);
+assert.equal(clinical.evaluate(null,{}).level,'pending');
+assert.equal(clinical.evaluate('adult',{}).level,'pending');
+const allNo=Object.fromEntries(clinical.questions.map(q=>[q.id,'no']));
+assert.equal(clinical.evaluate('adult',allNo).level,'reviewed');
+for(const question of clinical.questions.filter(q=>q.id!=='support')){
+  assert.equal(clinical.evaluate('adult',{...allNo,[question.id]:'yes'}).level,'hospital');
+  assert.equal(clinical.evaluate('adult',{...allNo,[question.id]:'unknown'}).level,'pending');
+  assert.equal(clinical.evaluate('adult',{[question.id]:'yes'}).level,'hospital');
+}
+assert.equal(clinical.evaluate('adult',{...allNo,support:'yes'}).level,'support');
+assert.equal(clinical.evaluate('adult',{...allNo,complication:'yes',support:'yes'}).level,'hospital');
+assert.equal(clinical.evaluate('pediatric',{complication:'yes'}).level,'out-of-scope');
+assert.equal(clinical.evaluate('adult',{complication:'bogus'}).answered,0);
+console.log('OK: catálogo, sugerencias, filtros y prioridad clínica; sin negativos implícitos.');
