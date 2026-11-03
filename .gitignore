@@ -1,0 +1,46 @@
+# Datos y archivos locales
+.local-data/
+shiny-app/private/
+private/
+.tb-sadi-data/
+deployment/
+reference/
+.Rhistory
+.RData
+.Ruserdata
+.Renviron
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+*.rds
+*.RDS
+*.rda
+*.RData
+*.log
+*.xml
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+__pycache__/
+.DS_Store
+Thumbs.db
+
+# Operación local y acceso a infraestructura
+tools/anlis_remote.R
+tools/publish_anlis.R
+tools/*.sh
+tools/*.py
+tools/review_contributions.R
+ESTADO_PUBLICACION.md
+PROPUESTA_INICIAL.md
+
+# Herramientas locales de edición
+.codex/
+.agents/
+.idea/
+.vscode/
