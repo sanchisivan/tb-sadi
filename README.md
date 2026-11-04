@@ -11,6 +11,7 @@ La aplicación está pensada para uso en PC. El mapa permite buscar laboratorios
 - Mapa accesible desde el inicio, con agrupación de puntos, íconos por tipo de servicio, filtros y zoom con la rueda del mouse.
 - Búsqueda mientras se escribe, con sugerencias de provincias y 4.022 localidades del catálogo oficial de Georef. Elegir una provincia filtra sus servicios; elegir una localidad filtra y centra el mapa. Si no hay servicios allí, se puede consultar la cercanía.
 - Fichas de servicios y orden por cercanía, con ubicación opcional o localidad manual.
+- Pestaña «Sobre la tuberculosis» con aspectos generales, síntomas, transmisión, prevención, diagnóstico y tratamiento, con fuentes oficiales por tema.
 - Asistente independiente de orientación clínica, con selección de grupo de edad, respuestas explícitas (sí, no, sin evaluar), prioridad actualizada y resumen editable. Utiliza criterios de hospitalización para adultos de las pautas nacionales; la consulta pediátrica tiene un acceso separado a su capítulo. No genera un puntaje diagnóstico y requiere validación institucional.
 - Guía temática y acceso a referentes provinciales.
 - Formulario para proponer servicios, correcciones o bajas, con revisión previa a publicación.

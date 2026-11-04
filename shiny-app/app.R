@@ -17,18 +17,18 @@ ui <- htmltools::tagList(
     tags$meta(name="description", content="Directorio de laboratorios, profesionales y referentes de tuberculosis en Argentina."),
     tags$link(rel="stylesheet", href="vendor/leaflet.css"),
     tags$link(rel="stylesheet", href="vendor/MarkerCluster.css"),
-    tags$link(rel="stylesheet", href="app.css?v=20261103d"),
-    tags$link(rel="stylesheet", href="theme.css?v=20261103d"),
+    tags$link(rel="stylesheet", href="app.css?v=20261104a"),
+    tags$link(rel="stylesheet", href="theme.css?v=20261104a"),
     tags$script(src="vendor/leaflet.js"),
     tags$script(src="vendor/leaflet.markercluster.js")
   ),
   includeHTML("www/body.html"),
-  tags$script(src="data.js?v=20261103d"),
-  tags$script(src="localities.js?v=20261103d"),
-  tags$script(src="directory.js?v=20261103d"),
-  tags$script(src="clinical.js?v=20261103d"),
-  tags$script(src="app.js?v=20261103d"),
-  tags$script(src="clinical-ui.js?v=20261103d")
+  tags$script(src="data.js?v=20261104a"),
+  tags$script(src="localities.js?v=20261104a"),
+  tags$script(src="directory.js?v=20261104a"),
+  tags$script(src="clinical.js?v=20261104a"),
+  tags$script(src="app.js?v=20261104a"),
+  tags$script(src="clinical-ui.js?v=20261104a")
 )
 
 server <- function(input, output, session) {
