@@ -8,6 +8,7 @@ La aplicación está pensada para uso en PC. El mapa permite buscar laboratorios
 
 ## Funciones
 
+- Identidad visual por sección, íconos temáticos y efectos de navegación y tarjetas que respetan la preferencia de movimiento reducido.
 - Mapa accesible desde el inicio, con agrupación de puntos, íconos por tipo de servicio, filtros y zoom con la rueda del mouse.
 - Búsqueda mientras se escribe, con sugerencias de provincias y 4.022 localidades del catálogo oficial de Georef. Elegir una provincia filtra sus servicios; elegir una localidad filtra y centra el mapa. Si no hay servicios allí, se puede consultar la cercanía.
 - Fichas de servicios y orden por cercanía, con ubicación opcional o localidad manual.

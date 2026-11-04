@@ -5,6 +5,11 @@
   const directory=window.TB_DIRECTORY,clinical=window.TB_CLINICAL;
   const localities=window.TB_LOCALITIES||Object.entries(seed.cities).map(([id,city])=>({id,name:city.name,province:city.province,lat:city.coords[1],lon:city.coords[0]}));
   const iconPaths={
+    lungs:'<path d="M12 2v7m0 0-3 3m3-3 3 3M9 6C7 4 5 7 3 11c-2 4-2 9 1 10 2 1 5-1 5-3V6Zm6 0c2-2 4 1 6 5 2 4 2 9-1 10-2 1-5-1-5-3V6Z"/>',
+    air:'<path d="M3 8h12a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M4 16h4a3 3 0 1 1-3 3"/>',
+    shield:'<path d="m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5l8-3Z"/><path d="m8 12 3 3 5-6"/>',
+    capsule:'<path d="m9 4-5 5a6 6 0 0 0 8 8l5-5a6 6 0 0 0-8-8Z" transform="translate(1 1)"/><path d="m8 8 8 8"/>',
+
     laboratory:'<path d="M10 3h6v8l4 7a2 2 0 0 1-1.7 3H5.7A2 2 0 0 1 4 18l4-7V3h2M8 3h10M7 15h10M10 8h6"/>',
     professional:'<path d="M5 3v5a4 4 0 0 0 8 0V3M3 3h3M12 3h3M9 12v3a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="10" r="3"/>',
     center:'<path d="M4 21V6h16v15M2 21h20M10 21v-5h4v5M9 3h6v6H9zM12 4v4M10 6h4M7 12h2M15 12h2"/>',
@@ -111,7 +116,7 @@
     if(!state.layerWarning)el['map-status'].textContent=bounds.length?`${bounds.length} puntos en el mapa · Seleccioná un ícono para ver el servicio`:'Sin coincidencias con estos filtros';
     if(fit&&bounds.length)map.fitBounds(bounds,{padding:[35,35],maxZoom:11});
   }
-  function nav(view){if(!['mapa','tuberculosis','orientacion','guia','colaborar'].includes(view))view='mapa';for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;for(const button of root.querySelectorAll('.main-nav button')){if(button.dataset.nav===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);if(view==='mapa')setTimeout(()=>map.invalidateSize(),0);window.scrollTo({top:0,behavior:'instant'});}
+  function nav(view){if(!['mapa','tuberculosis','orientacion','guia','colaborar'].includes(view))view='mapa';root.dataset.view=view;for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;for(const button of root.querySelectorAll('.main-nav button')){if(button.dataset.nav===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);if(view==='mapa')setTimeout(()=>map.invalidateSize(),0);window.scrollTo({top:0,behavior:'instant'});}
   function detail(id){
     const service=allServices().find(item=>item.id===id);if(!service)return;state.selected=service;
     const source=safeLink(service.source),coords=Number.isFinite(Number(service.lat))&&Number.isFinite(Number(service.lon));
