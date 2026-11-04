@@ -14,22 +14,22 @@ ui <- htmltools::tagList(
   tags$head(
     tags$title("Red TB · Servicios y orientación"),
     tags$meta(name="viewport", content="width=device-width, initial-scale=1, viewport-fit=cover"),
-    tags$meta(name="description", content="Directorio de laboratorios, profesionales y referentes de tuberculosis en Argentina."),
+    tags$meta(name="description", content="Red de laboratorios, profesionales y referentes de tuberculosis en Argentina."),
     tags$link(rel="stylesheet", href="vendor/leaflet.css"),
     tags$link(rel="stylesheet", href="vendor/MarkerCluster.css"),
-    tags$link(rel="stylesheet", href="app.css?v=20261104b"),
-    tags$link(rel="stylesheet", href="theme.css?v=20261104b"),
-    tags$link(rel="stylesheet", href="identity.css?v=20261104b"),
+    tags$link(rel="stylesheet", href="app.css?v=20261104c"),
+    tags$link(rel="stylesheet", href="theme.css?v=20261104c"),
+    tags$link(rel="stylesheet", href="identity.css?v=20261104c"),
     tags$script(src="vendor/leaflet.js"),
     tags$script(src="vendor/leaflet.markercluster.js")
   ),
   includeHTML("www/body.html"),
-  tags$script(src="data.js?v=20261104b"),
-  tags$script(src="localities.js?v=20261104b"),
-  tags$script(src="directory.js?v=20261104b"),
-  tags$script(src="clinical.js?v=20261104b"),
-  tags$script(src="app.js?v=20261104b"),
-  tags$script(src="clinical-ui.js?v=20261104b")
+  tags$script(src="data.js?v=20261104c"),
+  tags$script(src="localities.js?v=20261104c"),
+  tags$script(src="directory.js?v=20261104c"),
+  tags$script(src="clinical.js?v=20261104c"),
+  tags$script(src="app.js?v=20261104c"),
+  tags$script(src="clinical-ui.js?v=20261104c")
 )
 
 server <- function(input, output, session) {
