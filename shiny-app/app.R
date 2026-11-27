@@ -30,7 +30,7 @@ ui <- htmltools::tagList(
   tags$script(src="localities.js?v=20261104d"),
   tags$script(src="directory.js?v=20261104d"),
   tags$script(src="clinical.js?v=20261104d"),
-  tags$script(src="app.js?v=20261127b"),
+  tags$script(src="app.js?v=20261127c"),
   tags$script(src="clinical-ui.js?v=20261104d")
 )
 

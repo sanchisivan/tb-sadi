@@ -132,7 +132,21 @@
     if(!state.layerWarning)el['map-status'].textContent=bounds.length?`${bounds.length} puntos en el mapa · Seleccioná un ícono para ver el servicio`:'Sin coincidencias con estos filtros';
     if(fit&&bounds.length)map.fitBounds(bounds,{padding:[35,35],maxZoom:11});
   }
-  function nav(view){if(!['mapa','tuberculosis','orientacion','guia','colaborar'].includes(view))view='mapa';root.dataset.view=view;for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;for(const button of root.querySelectorAll('.main-nav button')){if(button.dataset.nav===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);if(view==='mapa')setTimeout(()=>{map.invalidateSize();offerLocation();},0);window.scrollTo({top:0,behavior:'instant'});}
+  function nav(view){
+    if(!['mapa','tuberculosis','orientacion','guia','colaborar'].includes(view))view='mapa';
+    root.dataset.view=view;
+    for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;
+    for(const button of root.querySelectorAll('.main-nav button')){
+      if(button.dataset.nav===view)button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    }
+
+    const url=new URL(location.href);
+    url.hash=view==='mapa'?'':view;
+    if(url.href!==location.href)history.replaceState(history.state,'',url);
+    if(view==='mapa')setTimeout(()=>{map.invalidateSize();offerLocation();},0);
+    window.scrollTo({top:0,behavior:'instant'});
+  }
   function detail(id){
     const service=allServices().find(item=>item.id===id);if(!service)return;state.selected=service;
     const source=safeLink(service.source),coords=Number.isFinite(Number(service.lat))&&Number.isFinite(Number(service.lon));
@@ -165,7 +179,13 @@
       document.getElementById('contribution-heading').scrollIntoView();
       document.getElementById('contribution-name').focus({preventScroll:true});
     }
-    else if(action.dataset.nav){nav(action.dataset.nav);}
+    else if(action.dataset.nav){
+      if(action.tagName==='A'){
+        if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+      }
+      nav(action.dataset.nav);
+    }
     else if(action.dataset.open)detail(action.dataset.open);
     else if(action.hasAttribute('data-dialog-guide')){el['service-dialog'].close();nav('guia');}
     else if(action.dataset.correct){const service=allServices().find(item=>item.id===action.dataset.correct);el['service-dialog'].close();nav('colaborar');if(service&&!service.demo){el['contribution-form'].reset();document.getElementById('contribution-action').value='correct';document.getElementById('contribution-service-id').value=service.id;document.getElementById('contribution-type').value=service.type;document.getElementById('contribution-name').value=service.name;document.getElementById('contribution-province').value=service.province;document.getElementById('contribution-city').value=service.city;document.getElementById('contribution-address').value=service.address||'';}document.getElementById('contribution-heading').scrollIntoView();}
@@ -255,7 +275,16 @@
   function submitContribution(event){event.preventDefault();if(!el['contribution-form'].reportValidity())return;const status=el['contribution-status'];if(!state.connected||!window.Shiny){status.className='notice warning';status.textContent='El aporte no se envió. Reintentá más tarde.';return;}const data=Object.fromEntries(new FormData(el['contribution-form']).entries());data.consent=document.getElementById('contribution-consent').checked;state.request=state.request||((window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_tb');data.request_id=state.request;status.className='notice';status.textContent='Enviando para revisión…';el['send-contribution'].disabled=true;el['send-contribution'].textContent='Enviando…';Shiny.setInputValue('tb_contribution',data,{priority:'event'});}
   el['contribution-form'].addEventListener('submit',submitContribution);
   el['send-contribution'].addEventListener('click',submitContribution);
-  document.getElementById('share-link').addEventListener('click',async()=>{const url=location.href.split('#')[0]+'#mapa';try{await navigator.clipboard.writeText(url);document.getElementById('share-status').textContent='Enlace copiado. Podés compartirlo con colegas.';}catch{document.getElementById('share-status').textContent='Enlace para compartir: '+url;}});
+  document.getElementById('share-link').addEventListener('click',async()=>{
+    const url=new URL(location.pathname,location.origin).href;
+    const status=document.getElementById('share-status');
+    try{
+      await navigator.clipboard.writeText(url);
+      status.textContent='Enlace copiado. Podés compartirlo con colegas.';
+    }catch{
+      status.textContent='Enlace para compartir: '+url;
+    }
+  });
   window.addEventListener('hashchange',()=>nav(location.hash.slice(1)));
   connection(false);guides();render();nav(location.hash.slice(1)||'mapa');
 })();
