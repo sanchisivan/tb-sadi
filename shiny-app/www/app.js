@@ -66,6 +66,7 @@
   }
   function chooseSuggestion(index){
     const item=state.suggestions[index];if(!item)return;
+    cancelPendingLocation();
     clearTimeout(searchTimer);state.place=item;state.shown=6;el.search.value=item.name;closeSuggestions();
     if(item.kind==='city'){
       state.origin=[item.lat,item.lon];state.locationLabel=item.name;
@@ -131,7 +132,7 @@
     if(!state.layerWarning)el['map-status'].textContent=bounds.length?`${bounds.length} puntos en el mapa · Seleccioná un ícono para ver el servicio`:'Sin coincidencias con estos filtros';
     if(fit&&bounds.length)map.fitBounds(bounds,{padding:[35,35],maxZoom:11});
   }
-  function nav(view){if(!['mapa','tuberculosis','orientacion','guia','colaborar'].includes(view))view='mapa';root.dataset.view=view;for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;for(const button of root.querySelectorAll('.main-nav button')){if(button.dataset.nav===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);if(view==='mapa')setTimeout(()=>map.invalidateSize(),0);window.scrollTo({top:0,behavior:'instant'});}
+  function nav(view){if(!['mapa','tuberculosis','orientacion','guia','colaborar'].includes(view))view='mapa';root.dataset.view=view;for(const section of root.querySelectorAll('.app-view'))section.hidden=section.id!==`view-${view}`;for(const button of root.querySelectorAll('.main-nav button')){if(button.dataset.nav===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);if(view==='mapa')setTimeout(()=>{map.invalidateSize();offerLocation();},0);window.scrollTo({top:0,behavior:'instant'});}
   function detail(id){
     const service=allServices().find(item=>item.id===id);if(!service)return;state.selected=service;
     const source=safeLink(service.source),coords=Number.isFinite(Number(service.lat))&&Number.isFinite(Number(service.lon));
@@ -174,15 +175,68 @@
   let demoPreference=null;
   el['include-demo'].addEventListener('change',()=>{demoPreference=el['include-demo'].checked;});
   for(const id of ['filter-type','filter-sector','filter-complexity','filter-study','filter-reception','include-demo'])el[id].addEventListener('change',()=>{state.shown=6;render({fit:true});});
-  el['filter-origin'].addEventListener('change',()=>{const city=seed.cities[el['filter-origin'].value]||localities.find(item=>item.id===el['filter-origin'].value);state.origin=city?(city.coords?[city.coords[1],city.coords[0]]:[city.lat,city.lon]):null;state.locationLabel=city?city.name:'';el['location-status'].textContent=city?`Cercanía a ${city.name}. Distancias en línea recta; no son tiempos de viaje.`:'Elegí una localidad o usá tu ubicación.';render();if(city)map.setView(state.origin,9);if(originLayer){map.removeLayer(originLayer);originLayer=null;}});
+  el['filter-origin'].addEventListener('change',()=>{cancelPendingLocation();const city=seed.cities[el['filter-origin'].value]||localities.find(item=>item.id===el['filter-origin'].value);state.origin=city?(city.coords?[city.coords[1],city.coords[0]]:[city.lat,city.lon]):null;state.locationLabel=city?city.name:'';el['location-status'].textContent=city?`Cercanía a ${city.name}. Distancias en línea recta; no son tiempos de viaje.`:'Elegí una localidad o usá tu ubicación.';render();if(city)map.setView(state.origin,9);if(originLayer){map.removeLayer(originLayer);originLayer=null;}});
   document.getElementById('clear-filters').addEventListener('click',()=>{for(const id of ['search','filter-type','filter-sector','filter-complexity','filter-study','filter-reception'])el[id].value='';state.place=null;state.shown=6;clearTimeout(searchTimer);closeSuggestions();render({fit:true});});
   document.getElementById('fit-map').addEventListener('click',()=>render({fit:true}));
   el['show-more'].addEventListener('click',()=>{state.shown+=6;render();});
-  document.getElementById('locate-button').addEventListener('click',()=>{
-    if(!navigator.geolocation){el['location-status'].textContent='Este dispositivo no permite obtener ubicación. Elegí una localidad.';return;}
-    el['location-status'].textContent='Esperando permiso de ubicación…';
-    navigator.geolocation.getCurrentPosition(position=>{state.origin=[position.coords.latitude,position.coords.longitude];el['filter-origin'].value='';state.locationLabel='tu ubicación';el['location-status'].textContent=`Ordenado desde tu ubicación. Precisión aproximada: ${Math.round(position.coords.accuracy)} m. No se guarda la posición.`;if(originLayer)map.removeLayer(originLayer);originLayer=L.circleMarker(state.origin,{radius:8,color:'#173738',fillColor:'#fff',fillOpacity:1}).addTo(map);render();map.setView(state.origin,10);},error=>{el['location-status'].textContent=error.code===1?'No se habilitó la ubicación. Podés elegir una localidad y continuar.':'No se pudo obtener la ubicación. Elegí una localidad para continuar.';},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
-  });
+  const locationPromptKey='red-tb-location-prompted';
+  let locationOffered=false;
+  let pendingLocation=null;
+
+  function cancelPendingLocation(){
+    locationOffered=true;
+    if(pendingLocation){
+      pendingLocation=null;
+      el['location-status'].textContent='Elegí una localidad o usá tu ubicación.';
+    }
+  }
+
+  function locate({automatic=false}={}){
+    locationOffered=true;
+    if(pendingLocation)return;
+    if(!navigator.geolocation){
+      el['location-status'].textContent='No se puede usar la ubicación en este navegador. Elegí una localidad.';
+      return;
+    }
+    try{sessionStorage.setItem(locationPromptKey,'yes');}catch{/* Some browsers block session storage. */}
+    const request={};
+    pendingLocation=request;
+    el['location-status'].textContent='Obteniendo tu ubicación… Si el navegador te pide permiso, podés seguir usando el mapa mientras tanto.';
+    navigator.geolocation.getCurrentPosition(position=>{
+      if(pendingLocation!==request)return;
+      pendingLocation=null;
+      state.origin=[position.coords.latitude,position.coords.longitude];
+      state.locationLabel='tu ubicación';
+      state.shown=6;
+      el['filter-origin'].value='';
+      el['location-status'].textContent='Servicios ordenados por cercanía. Red TB no guarda tu ubicación.';
+      if(originLayer)map.removeLayer(originLayer);
+      originLayer=L.circleMarker(state.origin,{radius:8,color:'#173738',fillColor:'#fff',fillOpacity:1}).addTo(map);
+      render();
+      if(!automatic||!el.search.value.trim())map.setView(state.origin,10);
+    },error=>{
+      if(pendingLocation!==request)return;
+      pendingLocation=null;
+      el['location-status'].textContent=error.code===1
+        ? 'Ubicación sin permiso. Podés elegir una localidad o habilitar el permiso en el navegador e intentar de nuevo.'
+        : 'No pudimos obtener tu ubicación. Podés intentar de nuevo o elegir una localidad.';
+    },{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
+  }
+
+  async function offerLocation(){
+    if(locationOffered||root.dataset.view!=='mapa'||!navigator.geolocation)return;
+    let permission;
+    try{permission=(await navigator.permissions?.query({name:'geolocation'}))?.state;}catch{/* Permission querying is optional. */}
+    if(locationOffered||root.dataset.view!=='mapa')return;
+    locationOffered=true;
+    if(permission==='denied')return;
+    if(permission!=='granted'){
+      try{if(sessionStorage.getItem(locationPromptKey)==='yes')return;}catch{/* Continue in this page without session storage. */}
+    }
+    locate({automatic:true});
+  }
+
+  document.getElementById('locate-button').addEventListener('click',()=>locate());
   const guideUrl='https://www.argentina.gob.ar/sites/default/files/pautas_tecnicas_de_tuberculosis_en_la_argentina_2026.pdf';
   const guideTopics=[{title:'Diagnóstico y red de laboratorios',keywords:'diagnostico molecular cultivo baciloscopia red',page:34,text:'Acceso al capítulo de diagnóstico y a la organización de la red. Consultá el algoritmo apropiado y confirmá las prestaciones del centro receptor.'},{title:'Muestras, documentación y transporte',keywords:'muestra formulario documentacion transporte embalaje',page:43,text:'Consultá las condiciones de toma, la solicitud de estudios y el embalaje para coordinar un envío con el laboratorio receptor.'},{title:'Criterios para hospitalización y urgencia',keywords:'urgencia internacion hospitalizacion riesgo',page:67,text:'Revisión de complicaciones, formas graves y otras condiciones que requieren evaluación del manejo hospitalario.'},{title:'Tuberculosis en niños y adolescentes',keywords:'pediatria ninos adolescentes',page:101,text:'Capítulo específico para la evaluación y atención pediátrica y adolescente. La orientación del apartado de adultos no debe extrapolarse automáticamente.'}];
   function guides(){const query=norm(document.getElementById('guide-search').value);const items=guideTopics.filter(topic=>norm(topic.title+' '+topic.keywords).includes(query));document.getElementById('guide-topics').innerHTML=items.map(topic=>`<details class="guide-topic"><summary>${esc(topic.title)}</summary><p>${esc(topic.text)}</p><a href="${guideUrl}#page=${topic.page}" target="_blank" rel="noopener noreferrer">Consultar capítulo en la guía oficial 2026 →</a></details>`).join('')||'<p>No hay temas que coincidan. Probá otro término.</p>';}
