@@ -94,12 +94,27 @@
   function render({fit=false}={}){
     const services=results();
     const total=allServices();
+    const examplesVisible=el['include-demo'].checked;
+    const hasVerified=state.verified.length>0;
+    document.getElementById('review-banner-copy').textContent=examplesVisible
+      ? 'Los servicios de ejemplo son ficticios. No uses esos registros para derivar.'
+      : hasVerified ? 'Confirmá con el servicio los requisitos y horarios antes de derivar.'
+      : 'Todavía no hay servicios verificados publicados.';
     document.getElementById('directory-summary').innerHTML=[['','map','Todos'],['laboratory','laboratory','Laboratorios'],['professional','professional','Profesionales'],['reference','reference','Referentes'],...(total.some(s=>s.type==='center')?[['center','center','Centros']]:[])].map(([type,symbol,label])=>`<button class="type-shortcut ${el['filter-type'].value===type?'active':''}" data-type-filter="${type}" aria-pressed="${el['filter-type'].value===type}"><span class="shortcut-icon">${icon(symbol)}</span><span>${label}<strong>${type?total.filter(s=>s.type===type).length:total.length}</strong></span></button>`).join('');
     document.getElementById('search-count').textContent=`${services.length} ${services.length===1?'servicio':'servicios'}`;
     document.getElementById('search-context').textContent=state.place?state.place.kind==='city'?`${state.place.name} · ${state.place.province}`:state.place.name:el.search.value?`Resultados para “${el.search.value}”`:'En todo el país';
     document.getElementById('clear-search').hidden=!el.search.value;
     const mapEmpty=document.getElementById('map-empty');mapEmpty.hidden=services.length>0;
-    if(!services.length)mapEmpty.innerHTML=`${icon('search')}<strong>Sin servicios en esta búsqueda</strong><p>Ampliá los filtros o consultá otra ubicación.</p>${state.place?.kind==='city'?'<button type="button" class="button secondary" data-nearby>Ver servicios cercanos</button>':'<button type="button" class="button secondary" data-reset-filters>Limpiar filtros</button>'}`;
+    if(!services.length){
+      if(!hasVerified&&!examplesVisible){
+        mapEmpty.innerHTML=`${icon('map')}<strong>Todavía no hay servicios verificados</strong><p>Podés proponer un servicio para revisión o explorar el mapa con ejemplos ficticios.</p><button type="button" class="button" data-nav="colaborar">Sumar un servicio</button> <button type="button" class="link-button" data-show-examples>Ver ejemplos</button>`;
+      }else{
+        const action=state.place?.kind==='city'
+          ? '<button type="button" class="button secondary" data-nearby>Ver servicios cercanos</button>'
+          : '<button type="button" class="button secondary" data-reset-filters>Limpiar filtros</button>';
+        mapEmpty.innerHTML=`${icon('search')}<strong>Sin servicios en esta búsqueda</strong><p>Ampliá los filtros o consultá otra ubicación.</p>${action}`;
+      }
+    }
     el['result-count'].textContent=`${services.length} ${services.length===1?'servicio':'servicios'} en esta búsqueda`;
     el['result-order'].textContent=state.origin?'Ordenados por distancia en línea recta':'Ordenados por provincia y localidad';
     el['service-results'].innerHTML=services.length?services.slice(0,state.shown).map(card).join(''):`<div class="empty-state"><h2>${el['include-demo'].checked?'No hay coincidencias':'No hay servicios verificados publicados'}</h2><p>${el['include-demo'].checked?'Probá ampliar los filtros. La ausencia de registros no indica que no existan servicios.':'Podés consultar los ejemplos de demostración o proponer un servicio para revisión.'}</p>${state.place?.kind==='city'?'<button class="button secondary" data-nearby>Ver servicios cercanos</button>':'<button class="button secondary" data-nav="colaborar">Ayudar a completar el mapa</button>'}</div>`;
@@ -121,21 +136,43 @@
     const service=allServices().find(item=>item.id===id);if(!service)return;state.selected=service;
     const source=safeLink(service.source),coords=Number.isFinite(Number(service.lat))&&Number.isFinite(Number(service.lon));
     el['service-detail'].innerHTML=`<p class="eyebrow">${esc(typeNames[service.type]||'Servicio')}</p><h2 id="dialog-title">${esc(service.name)}</h2><p>${esc(service.city)} · ${esc(service.province)}</p>${service.demo?'<div class="notice warning"><strong>Ejemplo ficticio.</strong> Las prestaciones, sector, complejidad y ubicación son ilustrativos. No usar este registro para una derivación real.</div>':''}<dl class="detail-fields"><div><dt>Sector</dt><dd>${esc(sectorNames[service.sector]||'Sin confirmar')}</dd></div><div><dt>Complejidad declarada</dt><dd>${esc(complexityNames[service.complexity]||'Sin confirmar')}</dd></div><div><dt>Prestaciones</dt><dd>${esc((service.practices||[]).map(value=>practiceNames[value]||value).join(', ')||'Por confirmar')}</dd></div><div><dt>Recepción</dt><dd>${esc(receptionNames[service.reception]||'Por confirmar')}</dd></div><div><dt>Dirección de acceso</dt><dd>${esc(service.address||'Pendiente de confirmar')}</dd></div><div><dt>Contacto institucional</dt><dd>${esc(service.public_contact||'Pendiente de confirmar')}</dd></div></dl><p class="field-note">${esc(service.notes||'Confirmá turnos, horarios, requisitos y circuitos con el servicio antes de derivar.')}</p><p class="source-note">${source?`Fuente: <a href="${esc(source)}" target="_blank" rel="noopener noreferrer">consultar referencia</a>`:'Fuente del registro: base de demostración.'}${service.reviewed_at?` · Revisión: ${esc(service.reviewed_at)}`:''}</p><div class="dialog-actions">${!service.demo&&coords?`<a class="button" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(service.lat+','+service.lon)}" target="_blank" rel="noopener noreferrer">Abrir cómo llegar</a>`:''}<button class="button secondary" data-correct="${esc(service.id)}">Proponer una corrección</button><button class="link-button" data-dialog-guide>Guía y referentes</button></div>`;
+    if(service.demo){
+      const correction=el['service-detail'].querySelector('[data-correct]');
+      correction.removeAttribute('data-correct');
+      correction.setAttribute('data-add-real','');
+      correction.textContent='Sumar un servicio real';
+    }
     el['service-dialog'].showModal();
   }
   root.addEventListener('click',event=>{
-    const action=event.target.closest('[data-nav],[data-open],[data-correct],[data-dialog-guide],[data-suggestion],[data-type-filter],[data-nearby],[data-reset-filters]');if(!action)return;
+    const action=event.target.closest('[data-nav],[data-open],[data-correct],[data-dialog-guide],[data-suggestion],[data-type-filter],[data-nearby],[data-reset-filters],[data-show-examples],[data-add-real]');if(!action)return;
     if(action.hasAttribute('data-suggestion'))chooseSuggestion(Number(action.dataset.suggestion));
     else if(action.hasAttribute('data-type-filter')){el['filter-type'].value=action.dataset.typeFilter;state.shown=6;render({fit:true});}
     else if(action.hasAttribute('data-nearby')){state.place=null;el.search.value='';state.shown=6;render();if(state.origin)map.setView(state.origin,9);}
     else if(action.hasAttribute('data-reset-filters'))document.getElementById('clear-filters').click();
+    else if(action.hasAttribute('data-show-examples')){
+      el['include-demo'].checked=true;
+      el['include-demo'].dispatchEvent(new Event('change'));
+      el['include-demo'].focus({preventScroll:true});
+    }
+    else if(action.hasAttribute('data-add-real')){
+      el['service-dialog'].close();
+      nav('colaborar');
+      const contributionAction=document.getElementById('contribution-action');
+      if(contributionAction.value!=='add')el['contribution-form'].reset();
+      document.getElementById('contribution-service-id').value='';
+      document.getElementById('contribution-heading').scrollIntoView();
+      document.getElementById('contribution-name').focus({preventScroll:true});
+    }
     else if(action.dataset.nav){nav(action.dataset.nav);}
     else if(action.dataset.open)detail(action.dataset.open);
     else if(action.hasAttribute('data-dialog-guide')){el['service-dialog'].close();nav('guia');}
-    else if(action.dataset.correct){const service=allServices().find(item=>item.id===action.dataset.correct);el['service-dialog'].close();nav('colaborar');if(service){el['contribution-form'].reset();document.getElementById('contribution-action').value='correct';document.getElementById('contribution-service-id').value=service.id;document.getElementById('contribution-type').value=service.type;document.getElementById('contribution-name').value=service.name;document.getElementById('contribution-province').value=service.province;document.getElementById('contribution-city').value=service.city;document.getElementById('contribution-address').value=service.demo?'':service.address||'';}document.getElementById('contribution-heading').scrollIntoView();}
+    else if(action.dataset.correct){const service=allServices().find(item=>item.id===action.dataset.correct);el['service-dialog'].close();nav('colaborar');if(service&&!service.demo){el['contribution-form'].reset();document.getElementById('contribution-action').value='correct';document.getElementById('contribution-service-id').value=service.id;document.getElementById('contribution-type').value=service.type;document.getElementById('contribution-name').value=service.name;document.getElementById('contribution-province').value=service.province;document.getElementById('contribution-city').value=service.city;document.getElementById('contribution-address').value=service.address||'';}document.getElementById('contribution-heading').scrollIntoView();}
   });
   root.addEventListener('click',event=>{const topic=event.target.closest('[data-about-topic]');if(topic){const target=document.getElementById(topic.dataset.aboutTopic);if(target){target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}}});
   document.getElementById('close-dialog').addEventListener('click',()=>el['service-dialog'].close());
+  let demoPreference=null;
+  el['include-demo'].addEventListener('change',()=>{demoPreference=el['include-demo'].checked;});
   for(const id of ['filter-type','filter-sector','filter-complexity','filter-study','filter-reception','include-demo'])el[id].addEventListener('change',()=>{state.shown=6;render({fit:true});});
   el['filter-origin'].addEventListener('change',()=>{const city=seed.cities[el['filter-origin'].value]||localities.find(item=>item.id===el['filter-origin'].value);state.origin=city?(city.coords?[city.coords[1],city.coords[0]]:[city.lat,city.lon]):null;state.locationLabel=city?city.name:'';el['location-status'].textContent=city?`Cercanía a ${city.name}. Distancias en línea recta; no son tiempos de viaje.`:'Elegí una localidad o usá tu ubicación.';render();if(city)map.setView(state.origin,9);if(originLayer){map.removeLayer(originLayer);originLayer=null;}});
   document.getElementById('clear-filters').addEventListener('click',()=>{for(const id of ['search','filter-type','filter-sector','filter-complexity','filter-study','filter-reception'])el[id].value='';state.place=null;state.shown=6;clearTimeout(searchTimer);closeSuggestions();render({fit:true});});
@@ -151,7 +188,15 @@
   function guides(){const query=norm(document.getElementById('guide-search').value);const items=guideTopics.filter(topic=>norm(topic.title+' '+topic.keywords).includes(query));document.getElementById('guide-topics').innerHTML=items.map(topic=>`<details class="guide-topic"><summary>${esc(topic.title)}</summary><p>${esc(topic.text)}</p><a href="${guideUrl}#page=${topic.page}" target="_blank" rel="noopener noreferrer">Consultar capítulo en la guía oficial 2026 →</a></details>`).join('')||'<p>No hay temas que coincidan. Probá otro término.</p>';}
   document.getElementById('guide-search').addEventListener('input',guides);
   function connection(ready){state.connected=ready;el['connection-status'].textContent=ready?'':'El envío no está disponible. Reintentá más tarde.';el['send-contribution'].disabled=!ready;}
-  if(window.Shiny){Shiny.addCustomMessageHandler('tb-services',message=>{state.verified=Array.isArray(message.services)?message.services:[];connection(Boolean(message.storage));render();});Shiny.addCustomMessageHandler('tb-contribution-result',message=>{if(!state.request||message.request_id!==state.request)return;const status=el['contribution-status'];if(message.ok){status.className='notice';status.textContent=`Aporte recibido: ${message.id}. Estado: pendiente de revisión.`;el['contribution-form'].reset();state.request=null;}else{status.className='notice warning';status.textContent=message.message||'No se pudo guardar el aporte.';}el['send-contribution'].disabled=!state.connected;el['send-contribution'].textContent='Enviar aporte para revisión';});}
+  if(window.Shiny){
+    Shiny.addCustomMessageHandler('tb-services',message=>{
+      state.verified=Array.isArray(message.services)?message.services:[];
+      el['include-demo'].checked=demoPreference??(state.verified.length===0);
+      connection(Boolean(message.storage));
+      render();
+    });
+    Shiny.addCustomMessageHandler('tb-contribution-result',message=>{if(!state.request||message.request_id!==state.request)return;const status=el['contribution-status'];if(message.ok){status.className='notice';status.textContent=`Aporte recibido: ${message.id}. Estado: pendiente de revisión.`;el['contribution-form'].reset();state.request=null;}else{status.className='notice warning';status.textContent=message.message||'No se pudo guardar el aporte.';}el['send-contribution'].disabled=!state.connected;el['send-contribution'].textContent='Enviar aporte para revisión';});
+  }
   if(window.jQuery){jQuery(document).on('shiny:disconnected',()=>connection(false));}
   function submitContribution(event){event.preventDefault();if(!el['contribution-form'].reportValidity())return;const status=el['contribution-status'];if(!state.connected||!window.Shiny){status.className='notice warning';status.textContent='El aporte no se envió. Reintentá más tarde.';return;}const data=Object.fromEntries(new FormData(el['contribution-form']).entries());data.consent=document.getElementById('contribution-consent').checked;state.request=state.request||((window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_tb');data.request_id=state.request;status.className='notice';status.textContent='Enviando para revisión…';el['send-contribution'].disabled=true;el['send-contribution'].textContent='Enviando…';Shiny.setInputValue('tb_contribution',data,{priority:'event'});}
   el['contribution-form'].addEventListener('submit',submitContribution);

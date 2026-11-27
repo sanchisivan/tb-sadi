@@ -19,7 +19,9 @@ ui <- htmltools::tagList(
     tags$link(rel="stylesheet", href="vendor/MarkerCluster.css"),
     tags$link(rel="stylesheet", href="app.css?v=20261104d"),
     tags$link(rel="stylesheet", href="theme.css?v=20261104d"),
-    tags$link(rel="stylesheet", href="identity.css?v=20261104d"),
+    tags$link(rel="stylesheet", href="identity.css?v=20261127"),
+    tags$link(id="dark-appearance", rel="stylesheet", href="identity-dark.css?v=20261127", media="not all"),
+    tags$script(src="appearance.js?v=20261127"),
     tags$script(src="vendor/leaflet.js"),
     tags$script(src="vendor/leaflet.markercluster.js")
   ),
@@ -28,7 +30,7 @@ ui <- htmltools::tagList(
   tags$script(src="localities.js?v=20261104d"),
   tags$script(src="directory.js?v=20261104d"),
   tags$script(src="clinical.js?v=20261104d"),
-  tags$script(src="app.js?v=20261104d"),
+  tags$script(src="app.js?v=20261127"),
   tags$script(src="clinical-ui.js?v=20261104d")
 )
 
